@@ -13,13 +13,14 @@ struct WithAccountSwitcherModifier: ViewModifier {
 	@State private var presentSettingsView = false
 	@State private var presentAccountManagementView = false
 
-	/// Matches the 44pt glass toolbar buttons on iOS/macOS 26.
-	private var avatarSize: CGFloat {
-		if #available(iOS 26, macOS 26, *) {
-			44
-		} else {
-			32
-		}
+	/// The account switcher isn't a navigation action, so on iOS it goes at
+	/// the leading edge of the top bar rather than in the `.navigation` slot.
+	private var avatarPlacement: ToolbarItemPlacement {
+		#if os(iOS)
+			.topBarLeading
+		#else
+			.navigation
+		#endif
 	}
 
 	func body(content: Content) -> some View {
@@ -43,10 +44,10 @@ struct WithAccountSwitcherModifier: ViewModifier {
 	}
 
 	/// On iOS/macOS 26, the toolbar's shared Liquid Glass background stretches
-	/// into a pill around the avatar. Hide it and show the avatar on its own,
-	/// at the size of a standard glass toolbar button. The availability check
-	/// lives in a `ViewBuilder` (which supports `if #available`) rather than
-	/// in the toolbar builder.
+	/// into a pill around the avatar. Hide it and draw a thin circular glass
+	/// ring around the avatar instead, at the size of a standard glass toolbar
+	/// button. The availability check lives in a `ViewBuilder` (which supports
+	/// `if #available`) rather than in the toolbar builder.
 	@ViewBuilder
 	private func withAccountAvatarToolbarItem(_ content: Content) -> some View {
 		if #available(iOS 26, macOS 26, *) {
@@ -62,14 +63,26 @@ struct WithAccountSwitcherModifier: ViewModifier {
 	}
 
 	private var accountAvatarToolbarItem: some ToolbarContent {
-		ToolbarItem(placement: .navigation) {
+		ToolbarItem(placement: avatarPlacement) {
 			Button {
 				presentAccountManagementView = true
 			} label: {
-				VercelUserAvatarView(account: accountManager.selectedAccount, size: avatarSize)
+				accountAvatarLabel
 					.accessibilityLabel("Manage accounts")
 			}
 			.buttonBorderShape(.circle)
+		}
+	}
+
+	@ViewBuilder
+	private var accountAvatarLabel: some View {
+		if #available(iOS 26, macOS 26, *) {
+			// 38pt avatar + 3pt ring = 44pt, the size of a glass toolbar button.
+			VercelUserAvatarView(account: accountManager.selectedAccount, size: 38)
+				.padding(3)
+				.glassEffect(.regular.interactive(), in: .circle)
+		} else {
+			VercelUserAvatarView(account: accountManager.selectedAccount)
 		}
 	}
 }
