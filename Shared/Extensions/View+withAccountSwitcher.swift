@@ -13,9 +13,30 @@ struct WithAccountSwitcherModifier: ViewModifier {
 	@State private var presentSettingsView = false
 	@State private var presentAccountManagementView = false
 
+	/// On iOS 26, the toolbar's Liquid Glass background only forms a circle
+	/// when its content fits the standard toolbar button size; at 32pt the
+	/// avatar stretches it into a squashed shape.
+	private var avatarSize: CGFloat {
+		if #available(iOS 26, macOS 26, *) {
+			24
+		} else {
+			32
+		}
+	}
+
 	func body(content: Content) -> some View {
-		withAccountAvatarToolbarItem(content)
+		content
 			.toolbar {
+				ToolbarItem(placement: .navigation) {
+					Button {
+						presentAccountManagementView = true
+					} label: {
+						VercelUserAvatarView(account: accountManager.selectedAccount, size: avatarSize)
+							.accessibilityLabel("Manage accounts")
+					}
+					.buttonBorderShape(.circle)
+				}
+
 				ToolbarItem(placement: .secondaryAction) {
 					Button("Settings", systemImage: "gearshape") {
 						presentSettingsView = true
@@ -31,36 +52,6 @@ struct WithAccountSwitcherModifier: ViewModifier {
 				AccountManagementView()
 					.presentationDetents([.medium, .large])
 			}
-	}
-
-	/// On iOS/macOS 26, hides the shared Liquid Glass background behind the
-	/// avatar so only the circular avatar is shown. The availability check
-	/// lives in a `ViewBuilder` (which supports `if #available`) rather than
-	/// in the toolbar builder.
-	@ViewBuilder
-	private func withAccountAvatarToolbarItem(_ content: Content) -> some View {
-		if #available(iOS 26, macOS 26, *) {
-			content.toolbar {
-				accountAvatarToolbarItem
-					.sharedBackgroundVisibility(.hidden)
-			}
-		} else {
-			content.toolbar {
-				accountAvatarToolbarItem
-			}
-		}
-	}
-
-	private var accountAvatarToolbarItem: some ToolbarContent {
-		ToolbarItem(placement: .navigation) {
-			Button {
-				presentAccountManagementView = true
-			} label: {
-				VercelUserAvatarView(account: accountManager.selectedAccount)
-					.accessibilityLabel("Manage accounts")
-			}
-			.buttonBorderShape(.circle)
-		}
 	}
 }
 
